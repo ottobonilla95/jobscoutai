@@ -25,17 +25,22 @@ test('daily feed includes only current checked application routes and puts new a
  const unverified={...match,verification:null};
  const stale={...match,verification:{...match.verification!,checkedAt:'2020-01-01T00:00:00.000Z'}};
  const uncertain={...match,assessment:{...match.assessment!,eligibility:'uncertain' as const}};
- const research={...match,assessment:{...match.assessment!,evaluation:{...evaluation,decision:'research' as const}}};
- for(const job of [unverified,stale,uncertain,research])assert.equal(readyOpportunity(job,defaultProfile,1),false);
+ const research={...match,assessment:{...match.assessment!,evaluation:{...evaluation,evidenceCoverage:40,decision:'research' as const}}};
+ const ineligible={...match,assessment:{...match.assessment!,eligibility:'ineligible' as const}};
+ for(const job of [unverified,stale,research,ineligible])assert.equal(readyOpportunity(job,defaultProfile,1),false);
+ // Unconfirmed eligibility is a question for the employer, not a reason to hide a checked role.
+ assert.equal(readyOpportunity(uncertain,defaultProfile,1),true);
  assert.equal(readyOpportunity(match,defaultProfile,1),true);
 });
-test('a verified eligible role with only non-gating diligence is ready to review',()=>{
+test('a verified role with unstated terms is ready to review with those terms to confirm',()=>{
  const diligence={...match,assessment:{...match.assessment!,evaluation:{...evaluation,decision:'apply_verify' as const}}};
  assert.equal(readyOpportunity(diligence,defaultProfile,1),true);
  assert.equal(readyOpportunity({...diligence,verification:{...match.verification!,checkedAt:'invalid'}},defaultProfile,1),false);
- assert.equal(readyOpportunity({...diligence,assessment:{...diligence.assessment,eligibility:'uncertain' as const}},defaultProfile,1),false);
+ assert.equal(readyOpportunity({...diligence,assessment:{...diligence.assessment,eligibility:'uncertain' as const}},defaultProfile,1),true);
  const gate={...diligence,assessment:{...diligence.assessment,evaluation:{...evaluation,decision:'apply_verify' as const,gates:[{id:'pay',label:'Pay',result:'unknown' as const,evidence:null,reason:'Not stated.',action:'research' as const}]}}};
- assert.equal(readyOpportunity(gate,defaultProfile,1),false);
+ assert.equal(readyOpportunity(gate,defaultProfile,1),true);
+ const failed={...gate,assessment:{...gate.assessment,evaluation:{...gate.assessment.evaluation,gates:[{...gate.assessment.evaluation.gates[0],result:'fail' as const,action:'exclude' as const}]}}};
+ assert.equal(readyOpportunity(failed,defaultProfile,1),false);
 });
 test('research needs a current promising assessment and a question, and remains separate from matches',()=>{
   const research={...match,assessment:{...match.assessment!,eligibility:'uncertain' as const,concerns:['Does this role allow working from the selected country?']}};

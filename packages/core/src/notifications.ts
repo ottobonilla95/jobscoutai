@@ -26,7 +26,7 @@ export async function notifyMatches(store: Store, profile: Profile, version: num
     !reserved.includes(job.id)).slice(0,10);
   if (candidates.length) {
     const id = randomUUID();
-    const text = candidates.map(job => `${job.title} — ${job.company}\n${job.location}\n${t('Recommendation')}: ${t(recommendationLabels[recommendation(job)])}\n${t('Fit')}: ${formatNumber(job.assessment!.score,profile.outputLanguage)}/100\n${job.assessment!.summary}\n${t('Equity')}: ${job.assessment!.equityEvidence || t('Not specified')}\n${t('Questions')}: ${job.assessment!.concerns.join('; ') || t('None flagged')}\n${job.url}`).join('\n\n————\n\n');
+    const text = candidates.map(job => `${job.title} — ${job.company}\n${job.location}\n${t('Recommendation')}: ${t(recommendationLabels[recommendation(job,profile.strategy)])}\n${t('Fit')}: ${formatNumber(job.assessment!.score,profile.outputLanguage)}/100\n${job.assessment!.summary}\n${t('Equity')}: ${job.assessment!.equityEvidence || t('Not specified')}\n${t('Questions')}: ${job.assessment!.concerns.join('; ') || t('None flagged')}\n${job.url}`).join('\n\n————\n\n');
     const payload: EmailPayload = { from: process.env.EMAIL_FROM, to: [profile.email],
       subject: t(candidates.length===1?'{count} new job match for you':'{count} new job matches for you',{count:formatNumber(candidates.length,profile.outputLanguage)}),
       text: `${t('New opportunities matching your saved profile.')}\n\n${text}\n\n${t('Review your matches')}: ${process.env.APP_URL || 'http://localhost:3000'}` };

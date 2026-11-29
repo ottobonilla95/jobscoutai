@@ -26,7 +26,7 @@ test('only answered quotes from the same vacancy can enter follow-up scoring',()
  assert.doesNotMatch(evaluationText(job,dossier),/permits working remotely from Colombia/);
 });
 
-test('checked role research is automatically used for a fresh verdict, once',async t=>{
+test('checked role research is used for a fresh verdict, once',async t=>{
  const previousKey=process.env.AI_GATEWAY_API_KEY;process.env.AI_GATEWAY_API_KEY='fixture';t.after(()=>{if(previousKey===undefined)delete process.env.AI_GATEWAY_API_KEY;else process.env.AI_GATEWAY_API_KEY=previousKey;});
  const store=await storeFixture(t);
  await store.saveProfile({...defaultProfile,cvText:'Experienced engineer who builds products with customers. '.repeat(4)});
@@ -34,6 +34,7 @@ test('checked role research is automatically used for a fresh verdict, once',asy
  const raw={components:profile.strategy.groups.flatMap(group=>group.criteria.map(criterion=>({id:criterion.id,score:5,reason:'Supported fit.',evidence:description}))),requirements:[],countries:[]};
  const evaluated=evaluateStrategy(profile.strategy,raw,description,listing.location);
  await store.assess(listing.id,{...assessment,evaluation:{...evaluated,decision:'research'}},version);
+ await store.requestResearch(listing.id); // research runs only on request
  let ranked=0;
  const dependencies={search:async()=>[],describe:async()=>description,
   rank:async (_job:Job,_profile:typeof profile,_account?:string,_deadline?:number,research?:Job['research'])=>{
@@ -61,6 +62,7 @@ test('a completed evidence search does not leave an item for manual review',asyn
  const store=await storeFixture(t);await store.saveProfile({...defaultProfile,cvText:'Experienced engineer who builds products with customers. '.repeat(4)});
  const {profile,version}=await store.profile();await store.upsert(listing);await store.assess(listing.id,assessment,version);
  await store.track(listing.id,{stage:'not_recorded',recommendation:'research',nextAction:'',notes:'',followUp:''});
+ await store.requestResearch(listing.id);
  await runSearch({store,force:true,dependencies:{search:async()=>[],describe:async()=>description,rank:async()=>{throw new Error('No new role evidence; no extra model call is needed.');},notify:async()=>0,
   investigate:async()=>{const current=(await store.job(listing.id))!,tasks=new ResearchTasks(store),task=(await tasks.claim(current,version))!;const dossier=listingDossier(current,current.assessment!,version,current.research);dossier.generationIds=['no-public-answer'];assert.equal(await tasks.publish(task,dossier,false),true);return {status:'completed' as const,generationId:'no-public-answer',inputTokens:2,outputTokens:2,verifiedEvidence:0,answered:0,unresolved:1};}}});
  const saved=(await store.job(listing.id))!;assert.equal(saved.assessment?.researchReviewed,true);assert.deepEqual(opportunitiesForView([saved],profile,version,'research'),[]);

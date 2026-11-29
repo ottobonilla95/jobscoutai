@@ -45,6 +45,10 @@ try{
    await tx.exec(await readFile(new URL('../migrations/010_job_retention.sql',import.meta.url),'utf8'));
    await tx.exec('INSERT INTO schema_migrations(version) VALUES(10)');
   }
+  if(!await tx.prepare('SELECT 1 FROM schema_migrations WHERE version=11').get()){
+   await tx.exec(await readFile(new URL('../migrations/011_release_research_discards.sql',import.meta.url),'utf8'));
+   await tx.exec('INSERT INTO schema_migrations(version) VALUES(11)');
+  }
  });
  console.log('PostgreSQL schema is up to date.');
 }finally{await db.close();}

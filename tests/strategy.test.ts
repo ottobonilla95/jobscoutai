@@ -27,11 +27,11 @@ test('grouped weighted scoring and caps follow the personal formula, not model t
  const raw=research(strategy);raw.components.find(c=>c.id==='authority')!.score=4;raw.components.find(c=>c.id==='cash')!.score=1;
  const result=evaluateStrategy(strategy,raw,quote,listing.location);assert.equal(result.groups[0].score,4.7);assert.equal(result.groups[1].score,2.6);assert.equal(result.score,70);assert.equal(result.overall,3.5);
 });
-test('failed/unknown mandatory gates cannot be rescued by high component scores',()=>{
+test('failed gates exclude; unstated gates become questions to verify, not hidden roles',()=>{
  const strategy:Strategy={...defaultStrategy,requirements:[{id:'ownership',label:'Ownership',instruction:'Require concrete ownership advantage.',unknown:'research'}]};
- const raw=research(strategy);assert.equal(evaluateStrategy(strategy,raw,quote,'').decision,'research');
+ const raw=research(strategy);assert.equal(evaluateStrategy(strategy,raw,quote,'').decision,'apply_verify');
  raw.requirements=[{id:'ownership',result:'fail',evidence:quote,reason:'Explicit conflict'}];assert.equal(evaluateStrategy(strategy,raw,quote,'').decision,'exclude');
- raw.requirements[0].evidence='An invented statement';assert.equal(evaluateStrategy(strategy,raw,quote,'').decision,'research');
+ raw.requirements[0].evidence='An invented statement';assert.equal(evaluateStrategy(strategy,raw,quote,'').decision,'apply_verify');
  assert.equal(evaluateStrategy(defaultStrategy,research(defaultStrategy),quote,'').decision,'apply');
 });
 test('per-country access treats sponsorship uncertainty differently and supports alternatives',()=>{
@@ -40,7 +40,8 @@ test('per-country access treats sponsorship uncertainty differently and supports
  assert.equal(evaluateStrategy(strategy,raw,quote,'New York, United States').decision,'exclude');
  raw.countries=[{country:'GB',locationEvidence:listing.location,sponsorship:'unknown',sponsorshipEvidence:null}];assert.equal(evaluateStrategy(strategy,raw,quote,listing.location).decision,'apply_verify');
  raw.countries.push({country:'MX',locationEvidence:'Mexico City, Mexico',sponsorship:'unknown',sponsorshipEvidence:null});assert.notEqual(evaluateStrategy(strategy,raw,quote,listing.location+' / Mexico City, Mexico').decision,'exclude');
- raw.countries=[];assert.equal(evaluateStrategy(strategy,raw,quote,'Remote').decision,'research');
+ raw.countries=[];assert.equal(evaluateStrategy(strategy,raw,quote,'Remote').decision,'apply_verify');
+ raw.countries=[{country:'JP',locationEvidence:'Tokyo, Japan',sponsorship:'unknown',sponsorshipEvidence:null}];assert.equal(evaluateStrategy(strategy,raw,quote,'Tokyo, Japan').decision,'research');
 });
 test('unsupported and duplicated component evidence remains unknown, not a confident score',()=>{
  const raw=research(defaultStrategy);raw.components[0].evidence='Invented job quote';raw.components.push(raw.components[1]);

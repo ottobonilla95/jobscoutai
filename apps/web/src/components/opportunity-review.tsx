@@ -68,7 +68,7 @@ export default function OpportunityReview({jobs, allJobs, profile, version, filt
               <span className="review-company">{job.company}</span>
               {filter==='all'&&<span className="review-added">{t('Added {date}',{date:date(job.firstSeen,false)})}</span>}
               <span className="review-location"><MapPin size={15}/><JobLocation location={job.location}/></span>
-              <span className={`review-recommendation${isStrong ? ' strong' : ''}`}><Sparkles size={16}/>{filter==='all'?t('Ready to apply'):isStrong ? t('Strong match') : t(recommendationLabels[recommendation(job)])}{job.status === 'saved' && <Bookmark size={14} aria-label={t('Saved')}/>}</span>
+              <span className={`review-recommendation${isStrong ? ' strong' : ''}`}><Sparkles size={16}/>{filter==='all'?t('Ready to apply'):isStrong ? t('Strong match') : t(recommendationLabels[recommendation(job,profile.strategy)])}{job.status === 'saved' && <Bookmark size={14} aria-label={t('Saved')}/>}</span>
             </button></li>;
           })}
         </ul>
@@ -98,6 +98,7 @@ function OpportunityDetail({job, version, ready, pending, onUpdate, headingRef}:
   const {t, date, locale} = useI18n();
   const assessment = job.assessment;
   const stale = assessment && job.evaluatedVersion !== version;
+  const unstated = [...new Set(assessment?.evaluation?.gates.filter(gate=>gate.result==='unknown').map(gate=>gate.label)??[])];
   return <article className="opportunity-detail" aria-labelledby="selected-job-title" aria-busy={pending}>
     <header className="review-detail-header">
       <h2 id="selected-job-title" ref={headingRef} tabIndex={-1}>{job.title}</h2>
@@ -114,7 +115,7 @@ function OpportunityDetail({job, version, ready, pending, onUpdate, headingRef}:
       {assessment && (assessment.language || 'en') !== locale && <p className="footnote">{t('Analysis language: {language}. New evaluations use your current language.', {language: t(assessment.language === 'es' ? 'Spanish' : 'English')})}</p>}
     </header>
     <section className="review-detail-section"><h3><CircleCheck size={21}/>{t('Why it fits')}</h3>{assessment?.reasons.length ? <ul className="review-reasons">{assessment.reasons.map((reason, index) => <li key={index}><Check size={16}/><span>{reason}</span></li>)}</ul> : <p className="muted">{t('Match reasons will appear after evaluation.')}</p>}</section>
-    <section className="review-detail-section"><h3><CircleHelp size={21}/>{t('To confirm')}</h3>{assessment?.concerns.length ? <ul className="review-concerns">{assessment.concerns.map((concern, index) => <li key={index}>{concern}</li>)}</ul> : <p className="muted">{t(assessment ? 'None flagged by the evaluator.' : 'Details have not been evaluated yet.')}</p>}{assessment?.eligibility === 'uncertain' && <p className="footnote">{t('Eligibility to confirm')}</p>}</section>
+    <section className="review-detail-section"><h3><CircleHelp size={21}/>{t('To confirm')}</h3>{(assessment?.concerns.length||unstated.length) ? <ul className="review-concerns">{assessment!.concerns.map((concern, index) => <li key={index}>{concern}</li>)}{unstated.map(label=><li key={`unstated-${label}`}>{t('Not stated in the posting — ask before applying: {item}',{item:label})}</li>)}</ul> : <p className="muted">{t(assessment ? 'None flagged by the evaluator.' : 'Details have not been evaluated yet.')}</p>}{assessment?.eligibility === 'uncertain' && <p className="footnote">{t('Eligibility to confirm')}</p>}</section>
     <section className="review-detail-section"><h3><Info size={21}/>{t('Key details')}</h3><dl className="review-facts">
      {assessment?.compensation?<><dt>{t('Guaranteed base pay')}</dt><dd>{assessment.compensation.base||t('Not specified')}</dd><dt>{t('Variable pay')}</dt><dd>{assessment.compensation.variable||t('Not specified')}</dd><dt>{t('Advertised package')}</dt><dd>{assessment.compensation.headline||assessment.salaryEvidence||t('Not specified')}</dd></>:<><dt>{t('Salary')}</dt><dd>{assessment?.salaryEvidence||t('Not specified')}</dd></>}
      <dt>{t('Equity')}</dt><dd>{assessment?.compensation?.equity || assessment?.equityEvidence || t('Not specified')}</dd><dt>{t('Source')}</dt><dd>{sourceLabel(job.sourceKey)}</dd><dt>{t('Found')}</dt><dd>{date(job.firstSeen, false)}</dd>{ready&&job.verification&&<><dt>{t('Application checked')}</dt><dd>{date(job.verification.checkedAt)}</dd></>}{assessment?.founderPathEvidence && <><dt>{t('Ownership evidence')}</dt><dd>{assessment.founderPathEvidence}</dd></>}</dl></section>

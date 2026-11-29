@@ -66,10 +66,11 @@ export async function runSearch({ store, force = false, accountId, canNotify = t
   // scans otherwise grow that queue faster than the AI allowance can clear it.
   const backlogOnly=pendingCount>0&&(pendingCount>=Math.max(1,Math.ceil(evaluationLimit/2))||generationBudget<=2);
   const requestedResearch=existingJobs.some(job=>job.researchRequested&&dueForInvestigation(job,profile,version));
-  const researchCandidates=existingJobs.filter(j=>needsResearchReview(j)||promisingResearch(j,profile,version)).length;
-  // Investigation may need one call to find evidence and another to rescore
-  // the exact posting. Automatic research waits until saved roles are ranked.
-  const researchReserve=profile.researchEnabled&&(backlogOnly?requestedResearch:researchCandidates>0)?Math.min(backlogOnly?1:2,Math.max(0,evaluationLimit-1)):0;
+  // Investigation runs only when the user asks for it. Unattended research could
+  // not change a role's classification and consumed the allowance needed for ranking;
+  // unstated terms are now shown as questions on the role instead.
+  // It may need one call to find evidence and another to rescore the exact posting.
+  const researchReserve=profile.researchEnabled&&requestedResearch?Math.min(backlogOnly?1:2,Math.max(0,evaluationLimit-1)):0;
   const planningReserve=!backlogOnly&&dependencies.plan&&researchReserve&&generationBudget<=profile.maxJobsPerRun?1:0;
   const discoveryEvaluationLimit=evaluationLimit-researchReserve-planningReserve;
   let searchProfile=profile,plan:AdaptivePlan|null=null;
@@ -214,7 +215,7 @@ export async function runSearch({ store, force = false, accountId, canNotify = t
       if(!session.attempts.length&&!dependencies.plan){report.stopReason='no_untried_queries';break;}
       plan=null;
       if(dependencies.plan&&(!researchReserve||await remainingGenerations(store.userId,profile.dailyEvaluationLimit,new Accounts(store.db))>researchReserve)){
-        try{plan=await dependencies.plan({profile,report,state,store,deadline:session.deadline,feedback:jobs.filter(j=>evaluated.has(j.id)&&j.assessment).slice(-8).map(j=>({title:j.title,score:j.assessment!.score,eligibility:j.assessment!.eligibility,concerns:j.assessment!.concerns.map(v=>v.slice(0,300)).slice(0,4),decision:recommendation(j)}))});counts.inputTokens+=plan.inputTokens;counts.outputTokens+=plan.outputTokens;}
+        try{plan=await dependencies.plan({profile,report,state,store,deadline:session.deadline,feedback:jobs.filter(j=>evaluated.has(j.id)&&j.assessment).slice(-8).map(j=>({title:j.title,score:j.assessment!.score,eligibility:j.assessment!.eligibility,concerns:j.assessment!.concerns.map(v=>v.slice(0,300)).slice(0,4),decision:recommendation(j,profile.strategy)}))});counts.inputTokens+=plan.inputTokens;counts.outputTokens+=plan.outputTokens;}
         catch(error){
           if(providerBalanceExhausted(error))aiUnavailable=true;
           if(error instanceof AIBudgetError){errors.push(error.message);report.stopReason='evaluation_budget';break;}
@@ -250,7 +251,7 @@ export async function runSearch({ store, force = false, accountId, canNotify = t
       // evidence. Otherwise two investigations can consume both reserved calls.
       const available=await remainingGenerations(store.userId,profile.dailyEvaluationLimit,new Accounts(store.db));
       const researchLimit=Math.min(1,available>1?available-1:available);
-      const candidates=(backlogOnly?ready.filter(job=>job.researchRequested):ready).slice(0,researchLimit);if(ready.length>candidates.length)research.stopReason='opportunity_limit';
+      const requested=ready.filter(job=>job.researchRequested),candidates=requested.slice(0,researchLimit);if(requested.length>candidates.length)research.stopReason='opportunity_limit';
       for(const job of candidates){
         if(await remainingGenerations(store.userId,profile.dailyEvaluationLimit,new Accounts(store.db))===0){research.stopReason='daily_budget';break;}
         if(Date.now()>=session.deadline){research.stopReason='time_budget';break;}if(!await current())break;

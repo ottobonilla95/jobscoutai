@@ -74,11 +74,24 @@ export function evaluateStrategy(strategy:Strategy,raw:Research,description:stri
   const action=!rule?'research':rule.access==='authorized'?'allow':sponsorship==='refused'?'exclude':sponsorship==='offered'?'allow':rule.unknownSponsorship;
   return {country:c.country,sponsorship,evidence:supported(c.sponsorshipEvidence,evidenceSource)?c.sponsorshipEvidence:null,action};
  });
+ const evaluation={evidenceCoverage,components,gates,access};
+ return {score,overall:score/20,evidenceCoverage,groups,components,gates,access,decision:strategyDecision(strategy,evaluation)};
+}
+type DecisionInput={evidenceCoverage?:number;components:Array<{score:number|null}>;gates:Array<{result:string;action:string}>;access:Array<{country:string;sponsorship:string;action:string}>};
+/**
+ * Decide from checked evidence. Terms a posting does not state (equity, sponsorship,
+ * dealbreakers) are questions for the employer, so a well-supported role becomes
+ * "apply and verify" instead of being hidden. Only an explicit failure excludes it,
+ * and only unsupported fit or a location outside every work-access rule keeps it in research.
+ * Also applied to stored evaluations so earlier assessments follow the same rule.
+ */
+export function strategyDecision(strategy:Strategy,evaluation:DecisionInput):Decision{
+ const {components,gates,access}=evaluation;
+ const ruled=(country:string)=>strategy.workAccess.some(r=>r.country===country);
  // Alternative locations are alternatives, but missing or ambiguous access never becomes a positive eligibility claim.
- const accessAction=!strategy.workAccess.length?'allow':access.some(a=>a.action==='allow')?'allow':!access.length||access.some(a=>a.action==='research')?'research':'exclude';
+ const accessAction=!strategy.workAccess.length?'allow':access.some(a=>a.action==='allow')?'allow':!access.length||access.some(a=>a.action==='research'&&ruled(a.country))?'ask':access.some(a=>a.action==='research')?'research':'exclude';
  const failed=gates.some(g=>g.action==='exclude')||accessAction==='exclude';
- const research=evidenceCoverage<60||gates.some(g=>g.action==='research')||accessAction==='research';
- const uncertain=components.some(c=>c.score===null)||gates.some(g=>g.result==='unknown')||access.some(a=>a.sponsorship==='unknown'&&strategy.workAccess.find(r=>r.country===a.country)?.access!=='authorized');
- const decision:Decision=failed?'exclude':research?'research':uncertain?'apply_verify':'apply';
- return {score,overall:score/20,evidenceCoverage,groups,components,gates,access,decision};
+ const research=(evaluation.evidenceCoverage??0)<60||accessAction==='research';
+ const uncertain=components.some(c=>c.score===null)||gates.some(g=>g.result==='unknown'||g.action==='research')||accessAction==='ask'||access.some(a=>a.sponsorship==='unknown'&&strategy.workAccess.find(r=>r.country===a.country)?.access!=='authorized');
+ return failed?'exclude':research?'research':uncertain?'apply_verify':'apply';
 }

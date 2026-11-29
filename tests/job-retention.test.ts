@@ -37,7 +37,7 @@ test('old automatic research leads expire while saved leads remain',async t=>{
  const strategy={...profile.strategy,requirements:[{id:'hours',label:'Hours',instruction:'Verify the advertised working hours.',unknown:'research' as const}]};
  for(const id of ['expired','saved']){
   await store.upsert(listing(id));
-  const evaluation=evaluateStrategy(strategy,{components:profile.strategy.groups.flatMap(g=>g.criteria.map(c=>({id:c.id,score:5,reason:'Relevant responsibilities',evidence:listing(id).description!}))),requirements:[],countries:[]},listing(id).description!,'London');
+  const evaluation=evaluateStrategy(strategy,{components:profile.strategy.groups.flatMap(g=>g.criteria.filter(c=>['skills','interest'].includes(c.id)).map(c=>({id:c.id,score:5,reason:'Relevant responsibilities',evidence:listing(id).description!}))),requirements:[],countries:[]},listing(id).description!,'London');
   await store.assess(id,{...assessment,concerns:['What hours are required?'],evaluation},version);
   await store.db.prepare('UPDATE jobs SET first_seen=? WHERE user_id=? AND id=?').run(stamp(now,-researchLifetimeMs-1),store.userId,id);
  }
@@ -45,12 +45,23 @@ test('old automatic research leads expire while saved leads remain',async t=>{
  assert.equal((await store.cleanupJobs(version,now)).removed,1);
  assert.equal(await store.job('expired'),null);assert.ok(await store.job('saved'));
 });
+test('a strong role with unstated terms is kept as a match, not expired as research',async t=>{
+ const store=await storeFixture(t),{profile,version}=await store.profile(),now=new Date();
+ const strategy={...profile.strategy,requirements:[{id:'hours',label:'Hours',instruction:'Verify the advertised working hours.',unknown:'research' as const}]};
+ await store.upsert(listing('strong'));
+ const evaluation=evaluateStrategy(strategy,{components:profile.strategy.groups.flatMap(g=>g.criteria.map(c=>({id:c.id,score:5,reason:'Relevant responsibilities',evidence:listing('strong').description!}))),requirements:[],countries:[]},listing('strong').description!,'London');
+ assert.equal(evaluation.decision,'apply_verify');
+ await store.assess('strong',{...assessment,concerns:['What hours are required?'],evaluation},version);
+ await store.db.prepare('UPDATE jobs SET first_seen=? WHERE user_id=? AND id=?').run(stamp(now,-researchLifetimeMs-1),store.userId,'strong');
+ assert.equal((await store.cleanupJobs(version,now)).removed,0);
+ assert.ok(await store.job('strong'));
+});
 test('automatic research queue keeps the newest bounded set',async t=>{
  const store=await storeFixture(t),{profile,version}=await store.profile(),now=new Date();
  const strategy={...profile.strategy,requirements:[{id:'hours',label:'Hours',instruction:'Verify the advertised working hours.',unknown:'research' as const}]};
  for(let i=0;i<profile.maxJobsPerRun+2;i++){
   const id=String(i);await store.upsert(listing(id));
-  const evaluation=evaluateStrategy(strategy,{components:profile.strategy.groups.flatMap(g=>g.criteria.map(c=>({id:c.id,score:5,reason:'Relevant responsibilities',evidence:listing(id).description!}))),requirements:[],countries:[]},listing(id).description!,'London');
+  const evaluation=evaluateStrategy(strategy,{components:profile.strategy.groups.flatMap(g=>g.criteria.filter(c=>['skills','interest'].includes(c.id)).map(c=>({id:c.id,score:5,reason:'Relevant responsibilities',evidence:listing(id).description!}))),requirements:[],countries:[]},listing(id).description!,'London');
   await store.assess(id,{...assessment,concerns:['What hours are required?'],evaluation},version);
   await store.db.prepare('UPDATE jobs SET first_seen=? WHERE user_id=? AND id=?').run(stamp(now,-i*1000),store.userId,id);
  }

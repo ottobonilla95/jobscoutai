@@ -160,7 +160,7 @@ test('exhausted AI generations avoid source scans even when evaluation slots rem
 });
 test('provider credit failure stops research after one attempt',async t=>{
  const store=await ready(t);const version=(await store.profile()).version;
- for(let i=0;i<3;i++){await store.upsert(job(`credit-${i}`));await store.assess(`credit-${i}`,assessment,version);}
+ for(let i=0;i<3;i++){await store.upsert(job(`credit-${i}`));await store.assess(`credit-${i}`,assessment,version);await store.requestResearch(`credit-${i}`);}
  let attempts=0;
  await runSearch({store,force:true,dependencies:{search:async()=>[],describe:async()=>description,rank:async()=>({assessment,inputTokens:0,outputTokens:0}),investigate:async()=>{attempts++;throw {responseBody:'{"error":{"code":"credit_balance_exhausted"}}'};},notify:async()=>0}});
  assert.equal(attempts,1);assert.equal((await store.runs())[0].research?.stopReason,'unavailable');

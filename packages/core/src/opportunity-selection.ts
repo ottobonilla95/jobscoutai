@@ -6,14 +6,15 @@ export function qualifiedOpportunity(job:Job, profile:Profile, version:number) {
   return sourceEnabled(profile,job.sourceKey) && strongMatch(job,profile,version);
 }
 
-/** The daily feed contains decisions the user can act on now. */
+/**
+ * The daily feed contains decisions the user can act on now: a strong, supported
+ * fit with a checked application route. Terms the posting leaves unstated are
+ * shown as questions to confirm, not grounds to hide the role.
+ */
 export function readyOpportunity(job:Job,profile:Profile,version:number){
- const evaluation=job.assessment?.evaluation,verification=job.verification;
+ const verification=job.verification;
  const checkedAt=Date.parse(verification?.checkedAt||'');
- return qualifiedOpportunity(job,profile,version)&&job.assessment?.eligibility==='eligible'&&
-   (evaluation?.decision==='apply'||evaluation?.decision==='apply_verify')&&
-   evaluation.gates.every(gate=>gate.action==='allow')&&
-   ['apply','apply_verify'].includes(recommendation(job))&&
+ return qualifiedOpportunity(job,profile,version)&&Boolean(job.assessment?.evaluation)&&
    verification?.status==='open'&&Boolean(verification.applicationUrl)&&
    Number.isFinite(checkedAt)&&Date.now()-checkedAt<=14*86400000;
 }
@@ -26,7 +27,7 @@ export function promisingResearch(job:Job, profile:Profile, version:number) {
   return sourceEnabled(profile,job.sourceKey) && job.status!=='dismissed' &&
     job.evaluatedVersion===version && Boolean(job.assessment && !job.assessment.researchReviewed &&
       researchFit && (job.assessment.concerns.some(concern=>concern.trim()) || evidence?.gates.some(g=>g.action==='research') || evidence?.components.some(c=>c.score===null))) &&
-    recommendation(job)==='research';
+    recommendation(job,profile.strategy)==='research';
 }
 
 /** Discovery records are an internal evaluation queue, never an opportunity feed. */

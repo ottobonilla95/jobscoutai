@@ -56,18 +56,20 @@ test('regional tracks survive profile completion and invalidate assessments and 
   await store.saveProfile({...original,searchTracks:tracks});const version=(await store.profile()).version;
   await store.saveProfile({...original,searchTracks:tracks.slice(1)});assert.equal((await store.profile()).version,version+1);
 });
-test('missing pay changes evidence coverage rather than fit; weak evidence cannot become a strong match',()=>{
+test('missing pay changes evidence coverage rather than fit; a strong fit with unstated package is shown to verify',()=>{
   const strategy={...defaultStrategy,requirements:[{id:'package',label:'Package',instruction:'Confirm a meaningful salary and equity package.',unknown:'research' as const}]};
   const components=[{id:'skills',score:5,evidence:description,reason:'Supported experience'},{id:'responsibilities',score:4,evidence:description,reason:'Supported company-building work'}];
   const evaluation=evaluateStrategy(strategy,{components,requirements:[],countries:[]},description,listing.location);
-  assert.equal(evaluation.evidenceCoverage,65);assert.ok(evaluation.score>=90);assert.equal(evaluation.decision,'research');
+  assert.equal(evaluation.evidenceCoverage,65);assert.ok(evaluation.score>=90);assert.equal(evaluation.decision,'apply_verify');
   const job:Job={...listing,firstSeen:'',lastSeen:'',status:'new',notifiedAt:null,evaluatedVersion:1,assessment:{score:evaluation.score,eligibility:'uncertain',summary:'Promising scope; verify the package.',reasons:[],concerns:['What salary and equity apply?'],salaryEvidence:null,equityEvidence:null,founderPathEvidence:description,evaluation}};
-  assert.equal(promisingResearch(job,defaultProfile,1),true);assert.equal(qualifiedOpportunity(job,defaultProfile,1),false);
+  assert.equal(promisingResearch(job,defaultProfile,1),false);assert.equal(qualifiedOpportunity(job,defaultProfile,1),true);
   const empty=evaluateStrategy(strategy,{components:[],requirements:[],countries:[]},description,listing.location);
   assert.equal(empty.score,0);assert.equal(empty.evidenceCoverage,0);
   assert.equal(promisingResearch({...job,assessment:{...job.assessment!,score:100,evaluation:empty}},defaultProfile,1),false);
   const lowerFit=evaluateStrategy(strategy,{components:components.map(c=>({...c,score:4})),requirements:[],countries:[]},description,listing.location);
-  assert.equal(promisingResearch({...job,assessment:{...job.assessment!,score:75,evaluation:lowerFit}},defaultProfile,1),true);
+  // Below the minimum score it is neither shown nor parked in research.
+  assert.equal(promisingResearch({...job,assessment:{...job.assessment!,score:75,evaluation:lowerFit}},defaultProfile,1),false);
+  assert.equal(qualifiedOpportunity({...job,assessment:{...job.assessment!,score:75,evaluation:lowerFit}},defaultProfile,1),false);
   assert.equal(promisingResearch({...job,assessment:{...job.assessment!,score:40,evaluation:lowerFit}},defaultProfile,1),false);
 });
 test('web leads require citations and retrieved job evidence; portfolios, expired postings and snippets cannot become vacancies',()=>{
