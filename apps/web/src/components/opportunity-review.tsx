@@ -105,7 +105,7 @@ function OpportunityDetail({job, version, ready, pending, onUpdate, headingRef}:
       <div className="review-job-meta"><span><Building2 size={18}/>{job.company}</span><span><MapPin size={18}/><JobLocation location={job.location}/></span></div>
       <p className="review-summary">{assessment?.summary || t('This opportunity is waiting for its fit assessment.')}</p>
       <div className="review-detail-actions">
-        {ready&&job.verification?.applicationUrl&&<a className="button primary" href={job.verification.applicationUrl} target="_blank" rel="noopener noreferrer"><ArrowUpRight size={19}/>{t('Open application form')}</a>}
+        {ready&&job.verification?.applicationUrl&&<a className="button primary" href={job.verification.applicationUrl} target="_blank" rel="noopener noreferrer"><ArrowUpRight size={19}/>{t(/(^|\.)linkedin\.com$/.test(new URL(job.verification.applicationUrl).hostname)?'Apply on LinkedIn':'Open application form')}</a>}
         <a className={ready?'button secondary':'button primary'} href={job.url} target="_blank" rel="noopener noreferrer"><ArrowUpRight size={19}/>{t('View original listing')}</a>
         {job.status === 'dismissed' ? <button type="button" className="button secondary" aria-disabled={pending} onClick={() => {if(!pending) void onUpdate('new');}}>{pending ? t('Saving…') : t('Restore')}</button> : <button type="button" className="button secondary" aria-pressed={job.status === 'saved'} aria-disabled={pending} onClick={() => {if(!pending) void onUpdate(job.status === 'saved' ? 'new' : 'saved');}}><Bookmark size={17} fill={job.status === 'saved' ? 'currentColor' : 'none'}/>{pending ? t('Saving…') : job.status === 'saved' ? t('Saved') : t('Save')}</button>}
       </div>

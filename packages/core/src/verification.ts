@@ -49,6 +49,22 @@ export function inspectPage(html:string,url:string,status:number):Pick<Verificat
  $('a[href]').each((_,a)=>{if(applicationUrl||!/^(apply|apply now|apply for this (job|role)|submit application|easy apply)$/i.test($(a).text().trim()))return;try{applicationUrl=safeUrl(new URL($(a).attr('href')!,url).href).href;}catch{}});
  return {status:'unknown' as const,applicationUrl};
 }
+/**
+ * LinkedIn's public job page never contains an application form: Easy Apply and the
+ * employer's own link both sit behind LinkedIn sign-in. Its live Apply control is
+ * still observable, and closed postings replace it with a closure notice. A page
+ * with that control (and no closure) is an open route through LinkedIn.
+ */
+export function linkedInApplyRoute(html:string,url:string,status:number):'onsite'|'offsite'|null{
+ let page:URL;try{page=new URL(url);}catch{return null;}
+ if(status!==200||!/(^|\.)linkedin\.com$/.test(page.hostname)||!/^\/jobs\/view\/[^/]+/.test(page.pathname))return null;
+ if(/no longer accepting applications/i.test(html))return null;
+ const $=load(html),controls=$('[data-tracking-control-name]').map((_,e)=>$(e).attr('data-tracking-control-name')||'').get();
+ const impressions=$('[data-impression-id]').map((_,e)=>$(e).attr('data-impression-id')||'').get();
+ if(controls.some(name=>/^public_jobs_apply-link-onsite/.test(name)))return 'onsite';
+ if([...controls,...impressions].some(name=>/^public_jobs_apply-link-offsite/.test(name)))return 'offsite';
+ return null;
+}
 export type ListingVerification=Verification&{replacement?:JobListing};
 type VerifyOptions={job?:Pick<JobListing,'title'|'location'> & Partial<Pick<JobListing,'company'|'description'|'sourceKey'>>;readBoard?:typeof loadCompanyBoard;readAshbyBoard?:(url:string)=>Promise<unknown>;deadline?:number};
 const identityText=(text:string)=>text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -135,6 +151,8 @@ export async function verifyListing(url:string,read=publicHtml,options:VerifyOpt
   if(found.status==='open')return {...found,checkedAt,note:'A reachable application form was found. No application was submitted.'};
   if(found.applicationUrl&&found.applicationUrl!==first.url){const final=await read(found.applicationUrl);const result=inspectPage(final.html,final.url,final.status);return {status:result.status,applicationUrl:final.url,checkedAt,note:result.status==='open'?'The linked application form is reachable. No application was submitted.':'The linked page needs a manual application-route check.'};}
   const employer=await verifyLinkedInOnEmployerBoard(url,read,options,checkedAt);if(employer)return employer;
+  const linkedIn=linkedInApplyRoute(first.html,first.url,first.status);
+  if(linkedIn)return {status:'open',applicationUrl:first.url,checkedAt,note:linkedIn==='onsite'?'LinkedIn shows an active Easy Apply button for this posting; applying requires LinkedIn sign-in. No application was submitted.':'LinkedIn shows an active Apply button that leads to the employer\'s site after LinkedIn sign-in. No application was submitted.'};
   return {status:'unknown',applicationUrl:found.applicationUrl,checkedAt,note:'A working application form could not be confirmed. Check manually; login or JavaScript may be required.'};
  }catch{return {status:'unknown',applicationUrl:null,checkedAt,note:'The page could not be safely reached or verified. Check the original listing manually.'};}
 }
