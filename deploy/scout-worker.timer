@@ -1,10 +1,10 @@
 # Generated from config/product.json and config/templates; run npm run brand:sync.
 [Unit]
-Description=Check the JobScout AI search schedule every 15 minutes
+Description=Check the JobScout AI search schedule every hour
 
 [Timer]
 OnBootSec=1min
-OnUnitInactiveSec=15min
+OnUnitInactiveSec=60min
 AccuracySec=5s
 Unit=scout-worker.service
 

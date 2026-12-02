@@ -31,7 +31,7 @@ Before applying this policy to an existing backlog, take a private snapshot of t
 - `/opt/job-searcher/.env` contains the worker's private configuration, owned by `jobscout` with mode `600`. Release `.env` files link to it. Never commit or print its contents.
 - `/opt/job-searcher/runtime` contains the dedicated Node runtime. Release `runtime` links point to it.
 - `/etc/systemd/system/scout-worker.service.d/release.conf` sets `WorkingDirectory=/opt/job-searcher/current`; the generated base service still provides the user, executable, sandbox, and timeout.
-- `scout-worker.timer` checks every 15 minutes. Search execution also enforces each account's interval and the shared AI budget.
+- `scout-worker.timer` checks every hour, so the Neon database can scale to zero between checks (15-minute checks exhausted the free compute quota in November 2026). Search execution also enforces each account's interval and the shared AI budget.
 
 ## Updating
 
